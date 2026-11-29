@@ -1,0 +1,13 @@
+# Python 가상환경 (각자 PC에서 새로 만드는 것이라 올리지 않음)
+.venv/
+
+# Python이 실행할 때 자동으로 만드는 임시 파일
+__pycache__/
+*.pyc
+
+# 비밀 정보 (API 키, 비밀번호 등) — 절대 올리지 않음
+.env
+
+# Windows가 자동으로 만드는 파일
+Thumbs.db
+desktop.ini
