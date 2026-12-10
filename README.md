@@ -77,6 +77,14 @@ python -m unittest discover -s tests
 - robots.txt를 확인하고, 요청 사이에 2초씩 쉬고, 제목·등록일·링크만 가져옴 (본문·첨부파일 X)
 - 게시판 하나라도 실패하면 종료 코드 1 (실패한 게시판의 기존 글은 유지)
 
+### 자동 수집 (GitHub Actions)
+
+`.github/workflows/crawl.yml`
+- 하루 4번 (한국 시각 7·12·17·22시쯤) 자동 실행, data.json이 바뀌었을 때만 커밋
+- 실패하면 `crawler-failure` 라벨 Issue가 열리고(GitHub 알림 메일), 다시 성공하면 자동으로 닫힘
+- 직접 실행: 저장소 → Actions → "학교 게시판 자동 수집" → Run workflow
+- 실패 알림 시험: Run workflow에서 `simulate_failure`를 켜고 실행
+
 ## 로드맵
 
 - [x] **0단계** 코드 점검, 문서화, 이슈 정리

@@ -81,4 +81,5 @@ manifest.webmanifest   앱 설치 정보, 공유 대상(share_target)
 - 2026-11-29: 0단계 점검 완료 (README, ISSUES.md, CLAUDE.md 작성)
 - 2026-12-10: M1 완료 (clone, 문서 추가, .gitignore·LICENSE, 용인 링크 2개 수정, push)
 - 2026-12-10: M2 완료 (학교 robots.txt·게시판 구조 조사 → `crawlers/NOTES.md`). 진행 방식을 Claude 직접 구현으로 변경
-- 2026-12-10: M3~M5 완료 (장학·공지 게시판 크롤러, data.json 병합, 테스트 16개, 학교 탭에 새 글 표시). 다음은 M6 GitHub Actions
+- 2026-12-10: M3~M5 완료 (장학·공지 게시판 크롤러, data.json 병합, 테스트 16개, 학교 탭에 새 글 표시)
+- 2026-12-10: M6·M7 (`.github/workflows/crawl.yml`: 하루 4번 자동 수집·커밋, 실패 시 Issue 알림·복구 시 자동 닫기)
