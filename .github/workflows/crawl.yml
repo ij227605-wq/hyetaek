@@ -1,0 +1,120 @@
+# 학교 게시판 자동 수집 (M6) + 실패 알림 (M7)
+#
+# - 하루 4번 (한국 시각 7시, 12시, 17시, 22시쯤) 크롤러를 돌린다.
+#   GitHub 사정에 따라 몇 분~몇십 분 늦게 시작할 수 있다.
+# - data.json이 바뀌었을 때만 커밋한다.
+# - 실패하면 'crawler-failure' 라벨이 붙은 Issue를 만든다 (이미 열려 있으면 댓글).
+#   다시 성공하면 그 Issue를 자동으로 닫는다.
+# - Actions 탭 → "학교 게시판 자동 수집" → Run workflow 로 직접 돌릴 수도 있다.
+name: 학교 게시판 자동 수집
+
+on:
+  schedule:
+    - cron: "17 22,3,8,13 * * *"  # UTC 기준. 한국 시각 = UTC + 9시간
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "실패 알림이 잘 오는지 시험하기 (크롤러를 돌리지 않고 일부러 실패)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "crawlers/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/crawl.yml"
+
+permissions:
+  contents: write  # data.json 커밋
+  issues: write    # 실패 알림 Issue
+
+concurrency:
+  group: crawl
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: 테스트
+        run: python -m unittest discover -s tests
+
+      - name: 게시판 수집
+        id: crawl
+        env:
+          SIMULATE: ${{ inputs.simulate_failure }}
+        run: |
+          set +e
+          if [ "$SIMULATE" = "true" ]; then
+            echo "[실패] 시험용 실패입니다 (simulate_failure)" | tee crawl.log
+            code=1
+          else
+            python -m crawlers.run 2>&1 | tee crawl.log
+            code=${PIPESTATUS[0]}
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      # 게시판 하나가 실패해도 성공한 게시판의 새 글은 저장한다
+      - name: 바뀐 data.json 커밋
+        run: |
+          if git diff --quiet -- data.json; then
+            echo "바뀐 내용 없음"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "data: 학교 게시판 자동 수집 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M'))"
+          git pull --rebase
+          git push
+
+      - name: 실패 알림 Issue
+        if: failure() || steps.crawl.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LABEL=crawler-failure
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          NOW=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')
+          {
+            echo "자동 수집이 실패했어요 ($NOW, 한국 시각)."
+            echo
+            echo "- 실행 기록: $RUN_URL"
+            echo "- 흔한 원인: 학교 사이트 점검·접속 장애(대개 다음 실행 때 저절로 복구), 사이트 개편으로 HTML 구조 변경(크롤러 수정 필요)"
+            echo
+            echo '```'
+            tail -n 30 crawl.log 2>/dev/null || echo "(수집 단계 전에 실패 — 실행 기록을 확인하세요)"
+            echo '```'
+          } > body.md
+          gh label create "$LABEL" --color D93F0B --description "자동 수집 실패" --force
+          NUM=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --body-file body.md
+          else
+            gh issue create --title "자동 수집 실패: 학교 게시판" --label "$LABEL" --body-file body.md
+          fi
+
+      - name: 복구되면 실패 Issue 닫기
+        if: success() && steps.crawl.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for NUM in $(gh issue list --label crawler-failure --state open --json number --jq '.[].number'); do
+            gh issue close "$NUM" --comment "다시 정상으로 수집됐어요. ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          done
+
+      - name: 실행 결과를 실패로 표시
+        if: steps.crawl.outputs.code != '0'
+        run: exit 1
