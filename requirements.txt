@@ -1,0 +1,3 @@
+# 크롤러에 필요한 Python 패키지
+requests>=2.31
+beautifulsoup4>=4.12
