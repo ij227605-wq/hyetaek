@@ -21,8 +21,14 @@
 index.html             화면 전체 (온보딩, 홈, 장학금, 기회, 캘린더, 내 정보)
 logic.js               화면과 서비스워커가 같이 쓰는 로직 (조건 판정, 알림 선정, 메시지 파싱, 저장소)
 sw.js                  서비스워커 (캐시, periodicsync 백그라운드 확인, push 수신 준비)
-data.json              항목 데이터 (현재 손으로 관리)
+data.json              항목 데이터 (손으로 넣은 항목 + 크롤러가 모은 학교 게시판 글)
 manifest.webmanifest   앱 설치 정보, 공유 대상 설정
+crawlers/              학교 게시판 크롤러 (Python)
+  gnu.py               경상국립대 장학·공지사항 게시판 수집
+  merge.py             기존 data.json과 합치기
+  run.py               실행 진입점
+  NOTES.md             사이트 조사 기록 (robots.txt, HTML 구조)
+tests/                 크롤러 테스트 (사이트에 접속하지 않음)
 ```
 
 - 프레임워크 없이 순수 HTML/JS
@@ -53,9 +59,27 @@ manifest.webmanifest   앱 설치 정보, 공유 대상 설정
 - `univ`: `"local-national"` = 지방 국립대, `school`: 학교 이름
 - `note`: 직접 확인해야 하는 조건
 
+### 크롤러가 넣는 항목
+- `k: "news"`, `auto: "sch" | "notice"`(어느 게시판인지), `posted`: 게시판 등록일
+- `end`: 제목에 마감일이 적혀 있을 때만 자동으로 채움 (예: `~12.15`, `12월 15일까지`)
+- `auto`가 없는 항목은 크롤러가 건드리지 않음. 크롤러 항목이라도 `cond`, `sum`, `end`, `tags`를 손으로 고치면 다음 수집 때 보존됨
+- 게시판마다 최근 60일, 최대 30개만 유지
+
+## 크롤러 실행
+
+```powershell
+python -m pip install -r requirements.txt
+python -m crawlers.run --dry-run   # 바뀔 내용만 보기
+python -m crawlers.run             # data.json 갱신
+python -m unittest discover -s tests
+```
+
+- robots.txt를 확인하고, 요청 사이에 2초씩 쉬고, 제목·등록일·링크만 가져옴 (본문·첨부파일 X)
+- 게시판 하나라도 실패하면 종료 코드 1 (실패한 게시판의 기존 글은 유지)
+
 ## 로드맵
 
-- [ ] **0단계** 코드 점검, 문서화, 이슈 정리
+- [x] **0단계** 코드 점검, 문서화, 이슈 정리
 - [ ] **1단계** GitHub Actions 크롤러로 data.json 자동 수집 (하루 4번), 크롤러 실패 알림
 - [ ] **2단계** Firebase 로그인 + 사용자별 조건 저장
 - [ ] **3단계** 서버에서 사용자별 맞춤 푸시 (FCM)
