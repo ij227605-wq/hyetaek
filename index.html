@@ -171,7 +171,7 @@ const md=s=>{const d=typeof s==='string'?pd(s):s;return (d.getMonth()+1)+'월 '+
 const save=()=>{kv.set('prof',P);kv.set('bms',bms);kv.set('evs',evs)};
 const J=it=>judge(it,P,new Date());
 function phase(it){const s=dleft(it.start,new Date()),e=dleft(it.end,new Date());if(it.end&&e<0)return'closed';if(it.start&&s>0)return'soon';if(!it.end)return'always';return'open'}
-function badge(it){const ph=phase(it);if(ph==='always')return'<span class="dday">상시</span>';if(ph==='closed')return'<span class="dday">마감</span>';
+function badge(it){const ph=phase(it);if(ph==='always')return it.k==='news'&&it.posted?`<span class="dday">${md(it.posted)} 등록</span>`:'<span class="dday">상시</span>';if(ph==='closed')return'<span class="dday">마감</span>';
   if(ph==='soon'){const s=dleft(it.start,new Date());return`<span class="dday ${s<=7?'mid':''}">${s<=30?s+'일 후 시작':md(it.start)+' 시작'}</span>`}
   const e=dleft(it.end,new Date());return`<span class="dday ${e<=3?'hot':e<=7?'mid':''}">${e===0?'오늘 마감':'D-'+e}</span>`}
 const stTag={ok:'<span class="tag ok">해당</span>',check:'<span class="tag ck">확인 필요</span>',soon:'<span class="tag ck">생일 후</span>',no:'<span class="tag no">해당 안 됨</span>'};
@@ -201,10 +201,15 @@ function ben(){const isS=sub.ben==='장학금';const arr=DATA.items.filter(i=>i.
 function opp(){const cats=['전체','공모전','대외활동','인턴','행사'];const arr=DATA.items.filter(i=>i.k==='opp'&&(sub.opp==='전체'||i.cat===sub.opp));
   return`<div class="chips">${cats.map(c=>`<button class="chip ${c===sub.opp?'on':''}" data-chip="${c}">${c}</button>`).join('')}</div><p class="note">진주 기숙사 생활 기준이에요. 많은 청년 활동이 만 19세부터라 생일 이후에 더 열려요.</p>${listBlock(arr,'이 분류에는 아직 없어요')}
   <h2>더 찾아보기</h2><div class="card links" style="padding:0"><a href="https://linkareer.com" target="_blank" rel="noopener"><span>링커리어 (공모전·대외활동)</span><span>↗</span></a><a href="https://young.jinju.go.kr" target="_blank" rel="noopener"><span>진주시 청년온라인플랫폼</span><span>↗</span></a><a href="https://www.youthcenter.go.kr" target="_blank" rel="noopener"><span>온통청년</span><span>↗</span></a></div>`}
-function sch(){const arr=DATA.items.filter(i=>i.cond&&i.cond.school);
+function newsBlock(cat){const arr=DATA.items.filter(i=>i.k==='news'&&i.cat===cat).sort((a,b)=>(b.posted||'').localeCompare(a.posted||''));
+  if(!arr.length)return'<div class="card empty">아직 모은 글이 없어요</div>';const head=arr.slice(0,8),rest=arr.slice(8);
+  return`<div class="list">${head.map(row).join('')}</div>${rest.length?`<details class="more"><summary>지난 글 ${rest.length}개 더 보기</summary><div class="list">${rest.map(row).join('')}</div></details>`:''}`}
+function sch(){const arr=DATA.items.filter(i=>i.cond&&i.cond.school&&i.k!=='news');
   return`<h2 style="margin-top:6px">교내 프로그램 <small>${esc(P.school)}</small></h2>${listBlock(arr,'없어요')}
-  <h2>학교 게시판 바로가기</h2><div class="card links" style="padding:0">${(DATA.links||[]).map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.title)}</span><span>↗</span></a>`).join('')}</div>
-  <p class="note" style="margin-top:12px">학교 게시판 새 글 자동 수집은 GitHub에 수집기를 설정한 뒤 켜져요. 그 전까지는 바로가기로 확인해 주세요.</p>`}
+  <h2>장학 게시판 새 글</h2>${newsBlock('장학')}
+  <h2>공지사항 새 글</h2>${newsBlock('공지')}
+  <p class="note" style="margin-top:12px">학교 게시판의 제목·등록일만 모아 보여줘요. 마감일은 제목에 적힌 경우에만 자동으로 읽어요. 신청 전에 꼭 원문을 확인해 주세요. (수집 기준일 ${esc(DATA.updated||'')})</p>
+  <h2>학교 게시판 바로가기</h2><div class="card links" style="padding:0">${(DATA.links||[]).map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.title)}</span><span>↗</span></a>`).join('')}</div>`}
 const evRow=e=>`<div class="ev"><div class="bar ${e.dl?'c-dl':e.op?'c-op':'c-me'}"></div><div class="tm">${e.dl?'마감':e.op?'시작':esc(e.time||'종일')}</div><div class="nm">${esc(e.title)}</div>${e.id?`<button class="x" data-del="${e.id}" aria-label="일정 삭제">✕</button>`:''}</div>`;
 function dayEvents(k){const out=[];for(const i of DATA.items){if(!bms.includes(i.id))continue;if(i.end===k)out.push({title:i.title+' 마감',dl:1});if(i.start===k)out.push({title:i.title+' 신청 시작',op:1});for(const x of i.extra||[])if(x.date===k)out.push({title:x.title,dl:1})}
   return[...out,...evs.filter(e=>e.date===k).sort((a,b)=>(a.time||'').localeCompare(b.time||''))]}
@@ -225,7 +230,7 @@ function closeSheet(){if(!P||!P.onboarded)return;$('sheet').classList.remove('op
 function detail(id){const it=DATA.items.find(i=>i.id===id);if(!it)return;const j=J(it);
   openSheet(`<div class="item meta" style="all:unset;font-size:13px;color:var(--sub)">${esc(it.src)} · ${esc(it.cat)}</div><h3>${esc(it.title)}</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${badge(it)}${stTag[j.st]}${it.est?'<span class="tag est">일정 예상</span>':''}</div>
   <ul class="reasons">${j.rs.map(r=>`<li class="${r[0]===true?'r-ok':r[0]===false?'r-no':'r-q'}"><b>${r[0]===true?'✓':r[0]===false?'✕':'?'}</b><span>${esc(r[1])}</span></li>`).join('')||'<li class="r-ok"><b>✓</b><span>특별한 자격 조건이 없어요</span></li>'}</ul>
-  <dl class="kv"><dt>신청 기간</dt><dd>${it.end?(it.start?md(it.start):'공고일부터')+' ~ '+md(it.end)+(it.est?' (예상)':''):'상시'}</dd>${(it.extra||[]).map(x=>`<dt>추가 마감</dt><dd>${md(x.date)} · ${esc(x.title)}</dd>`).join('')}<dt>출처</dt><dd>${esc(it.src)}</dd></dl>
+  <dl class="kv">${it.k==='news'?`<dt>등록일</dt><dd>${it.posted?md(it.posted):''}</dd><dt>신청 기간</dt><dd>${it.end?'~ '+md(it.end)+' (제목에서 읽음)':'원문에서 확인'}</dd>`:`<dt>신청 기간</dt><dd>${it.end?(it.start?md(it.start):'공고일부터')+' ~ '+md(it.end)+(it.est?' (예상)':''):'상시'}</dd>`}${(it.extra||[]).map(x=>`<dt>추가 마감</dt><dd>${md(x.date)} · ${esc(x.title)}</dd>`).join('')}<dt>출처</dt><dd>${esc(it.src)}</dd></dl>
   <p style="margin:0;color:var(--sub)">${esc(it.sum)}</p>
   <div class="btns"><button class="btn sec" data-bm="${it.id}">${bms.includes(it.id)?'북마크 해제':'북마크 + 알림'}</button><a class="btn pri" href="${esc(it.url)}" target="_blank" rel="noopener">원문 보기 ↗</a></div>`)}
 function addForm(pre){pre=pre||{};

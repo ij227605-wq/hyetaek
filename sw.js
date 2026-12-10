@@ -1,6 +1,6 @@
 /* 내 혜택 알리미 서비스워커: 오프라인 캐시 + 백그라운드 알림 확인 */
 importScripts('./logic.js');
-const CACHE = 'hy-v2';
+const CACHE = 'hy-v3';
 const SHELL = ['./', './index.html', './logic.js', './data.json', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
